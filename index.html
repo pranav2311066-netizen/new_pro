@@ -7,9 +7,10 @@
 <style>
   :root {
     --bg: #F6F7F9; --card: #ffffff; --text: #14171F; --muted: #5B6270;
-    --border: #DCE0E6; --border-strong: #B8BFCA; --accent: #1F5EFF;
+    --border: #DCE0E6; --border-strong: #B8BFCA; --accent: #1F5EFF; --error: #B42318;
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body {
     margin: 0; padding: 32px 24px; background: var(--bg); color: var(--text);
     font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 15px;
@@ -23,12 +24,12 @@
 
   header { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; align-items: flex-end; }
   .field { display: flex; flex-direction: column; gap: 6px; }
-  .field label { font-weight: 500; }
-  select, textarea {
+  .field > label { font-weight: 500; }
+  select, textarea, input[type="number"] {
     font: inherit; color: inherit; background: #fff;
     border: 1px solid var(--border-strong); border-radius: 8px;
   }
-  select { min-height: 44px; padding: 0 12px; }
+  select, input[type="number"] { min-height: 44px; padding: 0 12px; }
   textarea { padding: 10px 12px; resize: vertical; }
 
   .tabs { display: flex; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid var(--border); }
@@ -50,6 +51,7 @@
     border: 2px dashed var(--border-strong); border-radius: 10px; padding: 24px;
     text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px;
   }
+  .dropzone.over { border-color: var(--accent); background: #F0F5FF; }
   .btn {
     min-height: 44px; padding: 0 16px; border: 1px solid var(--border-strong);
     border-radius: 8px; background: #fff; font: inherit; color: inherit; cursor: pointer;
@@ -57,20 +59,35 @@
   .btn.primary {
     min-height: 48px; border: 0; background: var(--accent); color: #fff; font-weight: 600;
   }
+  .btn:disabled { opacity: .55; cursor: not-allowed; }
 
-  fieldset { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 10px; }
+  fieldset { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
   legend { padding: 0; margin-bottom: 10px; font-weight: 500; }
+  .checklist { display: flex; flex-direction: column; gap: 10px; }
   .model { display: flex; gap: 10px; align-items: center; min-height: 32px; }
   .model input { width: 18px; height: 18px; accent-color: var(--accent); }
   .model .family { margin-left: auto; font-size: 13px; color: var(--muted); }
 
+  .status { margin: 0; font-size: 14px; color: var(--muted); }
+  .status.error { color: var(--error); }
+
   .table-scroll { overflow-x: auto; }
   table { width: 100%; min-width: 520px; border-collapse: collapse; text-align: left; }
-  th { padding: 10px 8px; font-weight: 500; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--border); }
-  td { padding: 14px 8px; border-bottom: 1px solid #EEF0F3; }
+  th { padding: 10px 8px; font-weight: 500; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--border); white-space: nowrap; }
+  td { padding: 12px 8px; border-bottom: 1px solid #EEF0F3; vertical-align: top; }
   tr:last-child td { border-bottom: 0; }
-  td.name { font-weight: 500; }
+  td.name { font-weight: 500; white-space: nowrap; }
   td.empty { color: var(--muted); }
+  td.err { color: var(--error); }
+  td.text { max-width: 420px; overflow-wrap: anywhere; }
+
+  pre.log {
+    margin: 0; padding: 12px; max-height: 220px; overflow: auto; background: #F6F7F9;
+    border: 1px solid var(--border); border-radius: 8px; font-size: 12px; white-space: pre-wrap;
+  }
+  .chart { max-width: 100%; border: 1px solid var(--border); border-radius: 8px; }
+  .links { display: flex; flex-wrap: wrap; gap: 16px; }
+  .links a { color: var(--accent); }
 </style>
 </head>
 <body>
@@ -84,68 +101,325 @@
     <div class="field">
       <label for="lang" class="small muted" style="font-weight:400">Language of the speech</label>
       <select id="lang">
-        <option>English</option>
-        <option>Tamil</option>
-        <option>Hindi</option>
+        <option value="en">English</option>
+        <option value="ta">Tamil</option>
+        <option value="hi">Hindi</option>
+        <option value="te">Telugu</option>
+        <option value="ml">Malayalam</option>
+        <option value="kn">Kannada</option>
+        <option value="bn">Bengali</option>
+        <option value="mr">Marathi</option>
+        <option value="gu">Gujarati</option>
+        <option value="ur">Urdu</option>
+        <option value="pa">Punjabi</option>
+        <option value="fr">French</option>
+        <option value="de">German</option>
+        <option value="es">Spanish</option>
       </select>
     </div>
   </header>
 
-  <nav class="tabs">
-    <button class="tab">Transcribe</button>
-    <button class="tab active">Compare models</button>
-    <button class="tab">Benchmark</button>
+  <nav class="tabs" role="tablist">
+    <button class="tab" role="tab" data-tab="transcribe" aria-selected="false">Transcribe</button>
+    <button class="tab active" role="tab" data-tab="compare" aria-selected="true">Compare models</button>
+    <button class="tab" role="tab" data-tab="benchmark" aria-selected="false">Benchmark</button>
   </nav>
 
-  <main class="layout">
-
+  <!-- ============ TRANSCRIBE ============ -->
+  <main class="layout panel" id="panel-transcribe" hidden>
     <section class="card input">
       <h2>Input</h2>
-
-      <div class="dropzone">
-        <svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none"
-             stroke="#5B6270" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>
-        </svg>
+      <div class="dropzone" data-drop="t-file">
+        <svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#5B6270" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
         <div style="font-weight:500">Drop a video or audio file here</div>
         <div class="small muted">MP4, MKV, MP3, WAV</div>
-        <button class="btn">Choose file</button>
+        <input type="file" id="t-file" accept="audio/*,video/*" hidden>
+        <button class="btn" type="button" data-pick="t-file">Choose file</button>
+        <div class="small muted" id="t-file-name">No file chosen</div>
       </div>
-
       <div class="field">
-        <label for="ref">Correct transcript <span class="muted" style="font-weight:400">(optional, enables WER)</span></label>
-        <textarea id="ref" rows="4"></textarea>
+        <label for="t-model">Model</label>
+        <select id="t-model"></select>
       </div>
+      <button class="btn primary" id="t-run">Transcribe</button>
+      <p class="status" id="t-status" role="status" aria-live="polite"></p>
+    </section>
+    <section class="card results">
+      <h2>Transcript</h2>
+      <textarea id="t-out" rows="14" readonly placeholder="The transcript will appear here"></textarea>
+      <div><button class="btn" id="t-copy" type="button">Copy text</button></div>
+    </section>
+  </main>
 
+  <!-- ============ COMPARE ============ -->
+  <main class="layout panel" id="panel-compare">
+    <section class="card input">
+      <h2>Input</h2>
+      <div class="dropzone" data-drop="c-file">
+        <svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#5B6270" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+        <div style="font-weight:500">Drop a video or audio file here</div>
+        <div class="small muted">MP4, MKV, MP3, WAV</div>
+        <input type="file" id="c-file" accept="audio/*,video/*" hidden>
+        <button class="btn" type="button" data-pick="c-file">Choose file</button>
+        <div class="small muted" id="c-file-name">No file chosen</div>
+      </div>
+      <div class="field">
+        <label for="c-ref">Correct transcript <span class="muted" style="font-weight:400">(optional, enables WER)</span></label>
+        <textarea id="c-ref" rows="4"></textarea>
+      </div>
       <fieldset>
         <legend>Models to compare</legend>
-        <label class="model"><input type="checkbox" checked><span>whisper-large-v3</span><span class="family">Whisper</span></label>
-        <label class="model"><input type="checkbox" checked><span>whisper-large-v3-turbo</span><span class="family">Whisper</span></label>
-        <label class="model"><input type="checkbox"><span>wav2vec2-large</span><span class="family">CTC</span></label>
-        <label class="model"><input type="checkbox"><span>mms-1b-all</span><span class="family">CTC, 1,000+ languages</span></label>
-        <label class="model"><input type="checkbox"><span>parakeet-tdt-0.6b-v2</span><span class="family">Transducer</span></label>
+        <div class="checklist" id="c-models"></div>
       </fieldset>
-
-      <button class="btn primary">Compare</button>
+      <button class="btn primary" id="c-run">Compare</button>
+      <p class="status" id="c-status" role="status" aria-live="polite"></p>
     </section>
-
     <section class="card results">
       <h2>Results</h2>
-      <div class="table-scroll">
+      <p class="small muted" id="c-hint" style="margin:0">Results appear here after you press Compare. For confidence intervals and p-values, use the Benchmark tab.</p>
+      <div class="table-scroll" id="c-table-wrap" hidden>
         <table>
-          <thead>
-            <tr><th>Model</th><th>Transcript</th><th>WER %</th><th>Time</th><th>RTFx</th></tr>
-          </thead>
-          <tbody>
-            <tr><td class="name">whisper-large-v3</td><td class="empty">—</td><td class="empty">—</td><td class="empty">—</td><td class="empty">—</td></tr>
-            <tr><td class="name">whisper-large-v3-turbo</td><td class="empty">—</td><td class="empty">—</td><td class="empty">—</td><td class="empty">—</td></tr>
-          </tbody>
+          <thead><tr><th>Model</th><th>Transcript</th><th>WER %</th><th>Time (s)</th><th>RTFx</th></tr></thead>
+          <tbody id="c-body"></tbody>
         </table>
       </div>
-      <p class="small muted" style="margin:0">Results appear here after you press Compare. For confidence intervals and p-values, use the Benchmark tab.</p>
     </section>
-
   </main>
+
+  <!-- ============ BENCHMARK ============ -->
+  <main class="layout panel" id="panel-benchmark" hidden>
+    <section class="card input">
+      <h2>Test set</h2>
+      <div class="field">
+        <label for="b-csv">CSV file <span class="muted" style="font-weight:400">(optional)</span></label>
+        <input type="file" id="b-csv" accept=".csv">
+        <span class="small muted">Columns: <code>audio_path</code>, <code>reference</code>. Use full paths to audio files on the computer running the server. Leave empty to use English LibriSpeech.</span>
+      </div>
+      <div class="field">
+        <label for="b-n">Maximum clips</label>
+        <input type="number" id="b-n" value="100" min="5" max="1000" step="5">
+      </div>
+      <fieldset>
+        <legend>Models</legend>
+        <div class="checklist" id="b-models"></div>
+      </fieldset>
+      <button class="btn primary" id="b-run">Run benchmark</button>
+      <p class="status" id="b-status" role="status" aria-live="polite"></p>
+    </section>
+    <section class="card results">
+      <h2>Results</h2>
+      <p class="small muted" id="b-hint" style="margin:0">Whisper large-v3 is the baseline. A p (Holm) below 0.05 means the difference from the baseline is statistically significant.</p>
+      <div class="table-scroll" id="b-table-wrap" hidden>
+        <table>
+          <thead><tr id="b-head"></tr></thead>
+          <tbody id="b-body"></tbody>
+        </table>
+      </div>
+      <img class="chart" id="b-chart" alt="Bar chart of word error rate per model" hidden>
+      <div class="links" id="b-links"></div>
+      <details id="b-log-wrap" hidden>
+        <summary class="small muted">Show progress log</summary>
+        <pre class="log" id="b-log"></pre>
+      </details>
+    </section>
+  </main>
+
 </div>
+
+<script>
+"use strict";
+
+const $  = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  Object.assign(e, props);
+  kids.forEach(k => e.append(k));
+  return e;
+}
+function setStatus(sel, text, isError = false) {
+  const p = $(sel);
+  p.textContent = text;
+  p.classList.toggle("error", isError);
+}
+function fmt(v, digits = 2) {
+  if (v === null || v === undefined || Number.isNaN(v)) return "—";
+  return typeof v === "number" ? v.toFixed(digits) : String(v);
+}
+function lang() { return $("#lang").value; }
+
+/* ---------- tabs ---------- */
+$$(".tab").forEach(btn => btn.addEventListener("click", () => {
+  $$(".tab").forEach(b => {
+    b.classList.toggle("active", b === btn);
+    b.setAttribute("aria-selected", String(b === btn));
+  });
+  $$(".panel").forEach(p => { p.hidden = p.id !== "panel-" + btn.dataset.tab; });
+}));
+
+/* ---------- file pickers and drag and drop ---------- */
+$$("[data-pick]").forEach(b => b.addEventListener("click", () => $("#" + b.dataset.pick).click()));
+$$("input[type=file][accept^='audio']").forEach(inp => inp.addEventListener("change", () => {
+  $("#" + inp.id + "-name").textContent = inp.files[0] ? inp.files[0].name : "No file chosen";
+}));
+$$(".dropzone").forEach(zone => {
+  const input = $("#" + zone.dataset.drop);
+  ["dragenter", "dragover"].forEach(ev => zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.add("over"); }));
+  ["dragleave", "drop"].forEach(ev => zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.remove("over"); }));
+  zone.addEventListener("drop", e => {
+    if (e.dataTransfer.files.length) {
+      input.files = e.dataTransfer.files;
+      input.dispatchEvent(new Event("change"));
+    }
+  });
+});
+
+/* ---------- models list (depends on language) ---------- */
+function fillChecklist(box, models, isChecked) {
+  box.replaceChildren(...models.map(m => el("label", { className: "model" },
+    el("input", { type: "checkbox", value: m.name, checked: isChecked(m) }),
+    el("span", { textContent: m.name }),
+    el("span", { className: "family", textContent: m.family }))));
+}
+function selected(box) { return $$("input:checked", box).map(i => i.value); }
+
+async function loadModels() {
+  try {
+    const r = await fetch("/api/models?lang=" + encodeURIComponent(lang()));
+    const models = await r.json();
+    const sel = $("#t-model");
+    sel.replaceChildren(...models.map(m => el("option", { value: m.name, textContent: m.name + " (" + m.family + ")" })));
+    if (models.some(m => m.name === "whisper-large-v3")) sel.value = "whisper-large-v3";
+    fillChecklist($("#c-models"), models, m => m.name === "whisper-large-v3");
+    fillChecklist($("#b-models"), models, m => m.default);
+  } catch (e) {
+    setStatus("#c-status", "Cannot reach the server. Start it with: python setup_and_run.py", true);
+  }
+}
+$("#lang").addEventListener("change", loadModels);
+
+/* ---------- jobs ---------- */
+async function startJob(url, fd) {
+  const r = await fetch(url, { method: "POST", body: fd });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || "The request failed.");
+  return j.job_id;
+}
+async function pollJob(id, onUpdate) {
+  for (;;) {
+    const r = await fetch("/api/jobs/" + id);
+    const j = await r.json();
+    onUpdate(j);
+    if (j.status === "error") throw new Error(j.error || "The job failed.");
+    if (j.status === "done") return j;
+    await sleep(1500);
+  }
+}
+async function withRun(button, statusSel, work) {
+  button.disabled = true;
+  try { await work(); }
+  catch (e) { setStatus(statusSel, e.message, true); }
+  finally { button.disabled = false; }
+}
+
+/* ---------- transcribe ---------- */
+$("#t-run").addEventListener("click", () => withRun($("#t-run"), "#t-status", async () => {
+  const file = $("#t-file").files[0];
+  if (!file) throw new Error("Choose a video or audio file first.");
+  const fd = new FormData();
+  fd.append("file", file);
+  fd.append("language", lang());
+  fd.append("reference", "");
+  fd.append("models", $("#t-model").value);
+  $("#t-out").value = "";
+  setStatus("#t-status", "Uploading...");
+  const id = await startJob("/api/compare", fd);
+  const j = await pollJob(id, u => setStatus("#t-status", u.message));
+  const row = j.rows[0];
+  if (row.error) throw new Error(row.error);
+  $("#t-out").value = row.transcript;
+  setStatus("#t-status", "Done in " + row.time_s + " s");
+}));
+$("#t-copy").addEventListener("click", () => navigator.clipboard && navigator.clipboard.writeText($("#t-out").value));
+
+/* ---------- compare ---------- */
+function renderCompare(rows) {
+  $("#c-hint").hidden = rows.length > 0;
+  $("#c-table-wrap").hidden = rows.length === 0;
+  $("#c-body").replaceChildren(...rows.map(r => el("tr", {},
+    el("td", { className: "name", textContent: r.model }),
+    el("td", { className: r.error ? "err text" : "text", textContent: r.error || r.transcript || "—" }),
+    el("td", { className: r.wer === null ? "empty" : "", textContent: fmt(r.wer) }),
+    el("td", { textContent: fmt(r.time_s, 1) }),
+    el("td", { textContent: fmt(r.rtfx, 1) }))));
+}
+$("#c-run").addEventListener("click", () => withRun($("#c-run"), "#c-status", async () => {
+  const file = $("#c-file").files[0];
+  const models = selected($("#c-models"));
+  if (!file) throw new Error("Choose a video or audio file first.");
+  if (!models.length) throw new Error("Select at least one model.");
+  const fd = new FormData();
+  fd.append("file", file);
+  fd.append("language", lang());
+  fd.append("reference", $("#c-ref").value);
+  models.forEach(m => fd.append("models", m));
+  renderCompare([]);
+  setStatus("#c-status", "Uploading...");
+  const id = await startJob("/api/compare", fd);
+  await pollJob(id, u => { renderCompare(u.rows); setStatus("#c-status", u.message); });
+  setStatus("#c-status", "Finished");
+}));
+
+/* ---------- benchmark ---------- */
+const BENCH_COLS = [
+  ["model", "Model"], ["WER_%", "WER %"], ["CI95_low_%", "CI low"], ["CI95_high_%", "CI high"],
+  ["CER_%", "CER %"], ["RTFx", "RTFx"], ["diff_vs_base_%", "Diff vs base"],
+  ["p_holm", "p (Holm)"], ["verdict_vs_baseline", "Verdict"]
+];
+function renderBenchmark(rows) {
+  $("#b-hint").hidden = true;
+  $("#b-table-wrap").hidden = false;
+  $("#b-head").replaceChildren(...BENCH_COLS.map(c => el("th", { textContent: c[1] })));
+  $("#b-body").replaceChildren(...rows.map(r => el("tr", {},
+    ...BENCH_COLS.map(([key]) => el("td", {
+      className: key === "model" ? "name" : (r[key] == null ? "empty" : ""),
+      textContent: key === "p_holm" ? fmt(r[key], 3) : fmt(r[key])
+    })))));
+}
+$("#b-run").addEventListener("click", () => withRun($("#b-run"), "#b-status", async () => {
+  const models = selected($("#b-models"));
+  if (!models.length) throw new Error("Select at least one model.");
+  const fd = new FormData();
+  const csv = $("#b-csv").files[0];
+  if (csv) fd.append("csv", csv);
+  fd.append("language", lang());
+  fd.append("n", $("#b-n").value);
+  models.forEach(m => fd.append("models", m));
+  $("#b-table-wrap").hidden = true;
+  $("#b-chart").hidden = true;
+  $("#b-links").replaceChildren();
+  $("#b-log-wrap").hidden = false;
+  $("#b-log").textContent = "";
+  setStatus("#b-status", "Starting...");
+  const id = await startJob("/api/benchmark", fd);
+  const j = await pollJob(id, u => {
+    setStatus("#b-status", u.message);
+    const log = $("#b-log");
+    log.textContent = u.log;
+    log.scrollTop = log.scrollHeight;
+  });
+  renderBenchmark(j.table || []);
+  const chart = $("#b-chart");
+  chart.src = "/api/files/asr_comparison_chart.png?t=" + Date.now();
+  chart.hidden = false;
+  $("#b-links").replaceChildren(...j.files.filter(f => f.endsWith(".csv")).map(f =>
+    el("a", { href: "/api/files/" + f, textContent: "Download " + f, download: f })));
+  setStatus("#b-status", "Finished");
+}));
+
+loadModels();
+</script>
 </body>
 </html>

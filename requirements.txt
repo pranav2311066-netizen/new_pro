@@ -1,0 +1,17 @@
+# Core libraries for the ASR comparison project
+torch
+transformers>=4.45,<5
+accelerate
+datasets>=2.19,<4      # <4 so LibriSpeech audio decodes without extra system libraries
+jiwer
+librosa
+soundfile
+scipy
+numpy
+pandas
+matplotlib
+sentencepiece
+protobuf
+onnxruntime            # needed by AI4Bharat IndicConformer
+imageio-ffmpeg         # bundled FFmpeg, so you do not need to install FFmpeg yourself
+flask                  # web server for the interface
