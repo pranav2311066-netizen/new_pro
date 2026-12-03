@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Speech-to-Text Comparison</title>
+<style>
+  :root {
+    --bg: #F6F7F9; --card: #ffffff; --text: #14171F; --muted: #5B6270;
+    --border: #DCE0E6; --border-strong: #B8BFCA; --accent: #1F5EFF;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px 24px; background: var(--bg); color: var(--text);
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 15px;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
+  h1 { margin: 0; font-size: 28px; font-weight: 600; }
+  h2 { margin: 0; font-size: 17px; font-weight: 600; }
+  .sub { margin: 6px 0 0; color: var(--muted); }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+
+  header { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; align-items: flex-end; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-weight: 500; }
+  select, textarea {
+    font: inherit; color: inherit; background: #fff;
+    border: 1px solid var(--border-strong); border-radius: 8px;
+  }
+  select { min-height: 44px; padding: 0 12px; }
+  textarea { padding: 10px 12px; resize: vertical; }
+
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid var(--border); }
+  .tab {
+    min-height: 44px; padding: 0 16px; border: 0; border-bottom: 2px solid transparent;
+    background: none; font: inherit; color: var(--muted); cursor: pointer;
+  }
+  .tab.active { border-bottom-color: var(--accent); color: var(--accent); font-weight: 600; }
+
+  .layout { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 20px; min-width: 0; display: flex; flex-direction: column; gap: 20px;
+  }
+  .card.input   { flex: 1 1 320px; }
+  .card.results { flex: 2 1 420px; gap: 16px; }
+
+  .dropzone {
+    border: 2px dashed var(--border-strong); border-radius: 10px; padding: 24px;
+    text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px;
+  }
+  .btn {
+    min-height: 44px; padding: 0 16px; border: 1px solid var(--border-strong);
+    border-radius: 8px; background: #fff; font: inherit; color: inherit; cursor: pointer;
+  }
+  .btn.primary {
+    min-height: 48px; border: 0; background: var(--accent); color: #fff; font-weight: 600;
+  }
+
+  fieldset { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 10px; }
+  legend { padding: 0; margin-bottom: 10px; font-weight: 500; }
+  .model { display: flex; gap: 10px; align-items: center; min-height: 32px; }
+  .model input { width: 18px; height: 18px; accent-color: var(--accent); }
+  .model .family { margin-left: auto; font-size: 13px; color: var(--muted); }
+
+  .table-scroll { overflow-x: auto; }
+  table { width: 100%; min-width: 520px; border-collapse: collapse; text-align: left; }
+  th { padding: 10px 8px; font-weight: 500; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--border); }
+  td { padding: 14px 8px; border-bottom: 1px solid #EEF0F3; }
+  tr:last-child td { border-bottom: 0; }
+  td.name { font-weight: 500; }
+  td.empty { color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div>
+      <h1>Speech-to-Text Comparison</h1>
+      <p class="sub">Turn video or audio into text, and compare models side by side.</p>
+    </div>
+    <div class="field">
+      <label for="lang" class="small muted" style="font-weight:400">Language of the speech</label>
+      <select id="lang">
+        <option>English</option>
+        <option>Tamil</option>
+        <option>Hindi</option>
+      </select>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab">Transcribe</button>
+    <button class="tab active">Compare models</button>
+    <button class="tab">Benchmark</button>
+  </nav>
+
+  <main class="layout">
+
+    <section class="card input">
+      <h2>Input</h2>
+
+      <div class="dropzone">
+        <svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none"
+             stroke="#5B6270" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>
+        </svg>
+        <div style="font-weight:500">Drop a video or audio file here</div>
+        <div class="small muted">MP4, MKV, MP3, WAV</div>
+        <button class="btn">Choose file</button>
+      </div>
+
+      <div class="field">
+        <label for="ref">Correct transcript <span class="muted" style="font-weight:400">(optional, enables WER)</span></label>
+        <textarea id="ref" rows="4"></textarea>
+      </div>
+
+      <fieldset>
+        <legend>Models to compare</legend>
+        <label class="model"><input type="checkbox" checked><span>whisper-large-v3</span><span class="family">Whisper</span></label>
+        <label class="model"><input type="checkbox" checked><span>whisper-large-v3-turbo</span><span class="family">Whisper</span></label>
+        <label class="model"><input type="checkbox"><span>wav2vec2-large</span><span class="family">CTC</span></label>
+        <label class="model"><input type="checkbox"><span>mms-1b-all</span><span class="family">CTC, 1,000+ languages</span></label>
+        <label class="model"><input type="checkbox"><span>parakeet-tdt-0.6b-v2</span><span class="family">Transducer</span></label>
+      </fieldset>
+
+      <button class="btn primary">Compare</button>
+    </section>
+
+    <section class="card results">
+      <h2>Results</h2>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th>Model</th><th>Transcript</th><th>WER %</th><th>Time</th><th>RTFx</th></tr>
+          </thead>
+          <tbody>
+            <tr><td class="name">whisper-large-v3</td><td class="empty">—</td><td class="empty">—</td><td class="empty">—</td><td class="empty">—</td></tr>
+            <tr><td class="name">whisper-large-v3-turbo</td><td class="empty">—</td><td class="empty">—</td><td class="empty">—</td><td class="empty">—</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="small muted" style="margin:0">Results appear here after you press Compare. For confidence intervals and p-values, use the Benchmark tab.</p>
+    </section>
+
+  </main>
+</div>
+</body>
+</html>
